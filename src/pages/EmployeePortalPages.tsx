@@ -17,6 +17,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { HourCentricTimesheetsPage } from '@/pages/timesheets/HourCentricTimesheetsPage';
 import { cn } from '@/utils/cn';
 import { apiErrorMessage } from '@/utils/apiError';
+import { actionInboxDestination } from '@/utils/actionInboxNavigation';
 import { findOverlappingLeaveRequest } from '@/utils/leaveRequestValidation';
 
 const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api/v1';
@@ -1484,7 +1485,7 @@ function ActionsDashCard({
   const inboxPath = (item: ActionInboxItem) => {
     if (item.item_type === 'profile_update') return '/profile';
     if (item.related_entity_type === 'announcement') return '/notifications';
-    return '/notifications';
+    return actionInboxDestination(item);
   };
   const items = [
     ...actionInboxRows.map((item, index) => ({
@@ -1988,7 +1989,7 @@ export function EmployeeDashboardPage() {
       title: item.title,
       detail: item.description || 'Open this item to review what is needed.',
       action: 'Open',
-      onClick: () => navigate('/employee/requests'),
+      onClick: () => navigate(actionInboxDestination(item)),
     }));
   const visibleBriefingItems = briefingItems.slice(0, 3);
 
@@ -2711,6 +2712,8 @@ function RejectionReasonModal({
 
 export function LeaveApprovalsPage() {
   const { user } = useAuth();
+  const [searchParams] = useSearchParams();
+  const focusedLeaveRequestId = searchParams.get('leaveRequestId');
   const [leaveApprovalRows, setLeaveApprovalRows] = useState<LeaveRequestItem[]>([]);
   const [timesheetApprovalRows, setTimesheetApprovalRows] = useState<TimesheetApprovalItem[]>([]);
   const [requestApprovalRows, setRequestApprovalRows] = useState<RequestApprovalItem[]>([]);
@@ -2756,6 +2759,17 @@ export function LeaveApprovalsPage() {
   useEffect(() => {
     loadApprovals();
   }, [loadApprovals]);
+
+  useEffect(() => {
+    if (loadingApprovals || !focusedLeaveRequestId) return;
+    const frame = window.requestAnimationFrame(() => {
+      document.getElementById(`leave-approval-${focusedLeaveRequestId}`)?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'center',
+      });
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [focusedLeaveRequestId, loadingApprovals]);
 
   useEffect(() => {
     const entryId = reviewTimesheet?.entries?.[0]?.id;
@@ -2970,7 +2984,14 @@ export function LeaveApprovalsPage() {
             ) : (
               <>
                 {leaveApprovalRows.map((approval) => (
-                  <tr key={`leave-${approval.id}`} className="text-[var(--color-brand-navy)]">
+                  <tr
+                    id={`leave-approval-${approval.id}`}
+                    key={`leave-${approval.id}`}
+                    className={cn(
+                      'text-[var(--color-brand-navy)] transition-colors',
+                      focusedLeaveRequestId === approval.id && 'bg-[#fff1d7] ring-2 ring-inset ring-[#d06a21]',
+                    )}
+                  >
                     <td className="px-5 py-4 font-semibold">{approval.employee_name}</td>
                     <td className="px-5 py-4">
                       <div className="font-semibold">Leave - {approval.leave_type}</div>
